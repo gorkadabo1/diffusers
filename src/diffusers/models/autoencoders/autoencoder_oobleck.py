@@ -410,8 +410,8 @@ class AutoencoderOobleck(ModelMixin, AutoencoderMixin, ConfigMixin):
         overlap/trim scheme keeps the joined feature map smooth.
         """
         _B, _C, S = x.shape
-        chunk = self.tile_sample_min_length
-        overlap = self.tile_sample_overlap
+        chunk = self.tile_sample_min_length // self.hop_length * self.hop_length
+        overlap = self.tile_sample_overlap // self.hop_length * self.hop_length
         stride = chunk - 2 * overlap
         if stride <= 0:
             raise ValueError(
@@ -420,7 +420,6 @@ class AutoencoderOobleck(ModelMixin, AutoencoderMixin, ConfigMixin):
 
         num_steps = math.ceil(S / stride)
         tiles = []
-        hop = None
 
         for i in range(num_steps):
             core_start = i * stride
@@ -430,11 +429,8 @@ class AutoencoderOobleck(ModelMixin, AutoencoderMixin, ConfigMixin):
 
             tile = self.encoder(x[:, :, win_start:win_end])
 
-            if hop is None:
-                hop = (win_end - win_start) / tile.shape[-1]
-
-            trim_l = int(round((core_start - win_start) / hop))
-            trim_r = int(round((win_end - core_end) / hop))
+            trim_l = (core_start - win_start) // self.hop_length
+            trim_r = (win_end - core_end) // self.hop_length
             end_idx = tile.shape[-1] - trim_r if trim_r > 0 else tile.shape[-1]
             tiles.append(tile[:, :, trim_l:end_idx])
 

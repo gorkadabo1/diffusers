@@ -100,6 +100,21 @@ class TestAutoencoderOobleckMemory(AutoencoderOobleckTesterConfig, MemoryTesterM
 class TestAutoencoderOobleckSlicingTiling(AutoencoderOobleckTesterConfig, AutoencoderTesterMixin):
     """Slicing and tiling tests for AutoencoderOobleck."""
 
+    @pytest.mark.parametrize("sample_length", [1024, 1047])
+    @torch.no_grad()
+    def test_tiled_encode_preserves_latents(self, sample_length):
+        torch.manual_seed(0)
+        model = self.model_class(**self.get_init_dict()).to(torch_device).eval()
+        model.tile_sample_min_length = 1023
+        model.tile_sample_overlap = 255
+        sample = randn_tensor((1, 2, sample_length), generator=self.generator, device=torch_device)
+
+        expected = model.encode(sample).latent_dist.parameters
+        model.enable_tiling()
+        actual = model.encode(sample).latent_dist.parameters
+
+        torch.testing.assert_close(actual, expected)
+
     def test_enable_disable_slicing(self):
         init_dict = self.get_init_dict()
         inputs_dict = self.get_dummy_inputs()
