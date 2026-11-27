@@ -395,6 +395,9 @@ class LTXEulerAncestralRFScheduler(SchedulerMixin, ConfigMixin):
                 sigma_ratio = sigma_down_b / sigma_b
                 x = sigma_ratio * sample_f + (1.0 - sigma_ratio) * denoised
 
+                if eta > 0.0:
+                    x = (alpha_ip1_b / (alpha_down_b + 1e-12)) * x
+
                 # Stochastic ancestral noise
                 if eta > 0.0 and s_noise > 0.0:
                     renoise_coeff = (
@@ -406,7 +409,7 @@ class LTXEulerAncestralRFScheduler(SchedulerMixin, ConfigMixin):
                     noise = randn_tensor(
                         sample_f.shape, generator=generator, device=sample_f.device, dtype=sample_f.dtype
                     )
-                    x = (alpha_ip1_b / (alpha_down_b + 1e-12)) * x + noise * renoise_coeff * s_noise
+                    x = x + noise * renoise_coeff * s_noise
 
             prev_sample = x.to(sample.dtype)
 
