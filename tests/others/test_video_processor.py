@@ -20,6 +20,8 @@ import torch
 
 from diffusers.video_processor import VideoProcessor
 
+from ..testing_utils import require_torch_gpu
+
 
 np.random.seed(0)
 torch.manual_seed(0)
@@ -165,3 +167,17 @@ class TestVideoProcessor:
                 (self.to_np(input) * 255.0).round().astype("uint8") if output_type == "pil" else self.to_np(input)
             )
             assert np.abs(input_np - out_np).max() < 1e-6, f"Decoded output does not match input for {output_type=}"
+
+    @require_torch_gpu
+    @pytest.mark.parametrize("output_type", ["np", "pil"])
+    def test_cpu_video_output_does_not_allocate_gpu_memory(self, output_type):
+        processor = VideoProcessor()
+        video = torch.linspace(-1, 1, 2 * 3 * 3 * 8 * 8, device="cuda").reshape(2, 3, 3, 8, 8)
+        expected = processor.postprocess_video(video.cpu(), output_type)
+
+        torch.cuda.reset_peak_memory_stats(video.device)
+        memory_before = torch.cuda.memory_allocated(video.device)
+        actual = processor.postprocess_video(video, output_type)
+
+        assert torch.cuda.max_memory_allocated(video.device) == memory_before
+        np.testing.assert_array_equal(self.to_np(actual), self.to_np(expected))
